@@ -1,0 +1,56 @@
+pip install pydeseq2
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from pydeseq2.utils import load_example_data
+from pydeseq2.dds import DeseqDataSet
+from pydeseq2.ds import DeseqStats
+
+import warnings
+warnings.filterwarnings("ignore")
+
+counts_df = load_example_data()
+
+conditions = ['Control'] * (counts_df.shape[1] // 2) + ['Treatment'] * (counts_df.shape[1] // 2)
+metadata_df = pd.DataFrame({'condition': conditions}, index=counts_df.columns)
+
+print("Initial Data (first 5 rows):")
+print(counts_df.head())
+
+
+counts_t = counts_df.T
+
+
+dds = DeseqDataSet(
+    counts=counts_t,
+    metadata=metadata_df,
+    design_factors="condition"
+)
+
+
+dds.deseq2()
+
+
+stat_res = DeseqStats(dds, contrast=("condition", "Treatment", "Control"))
+stat_res.summary()
+results_df = stat_res.results_df
+
+print("\nDifferential Expression Results (first 10 rows):")
+print(results_df.head(10))
+
+
+plt.figure(figsize=(10, 6))
+sns.scatterplot(
+    data=results_df,
+    x="log2FoldChange",
+    y=-np.log10(results_df["pvalue"]),
+    hue= results_df["padj"] <  0.05
+)
+plt.axhline(y=-np.log10(0.05), color="red", linestyle="--", label="P-value = 0.05")
+plt.xlabel("Log2 Fold Change")
+plt.ylabel("-log10(P-value)")
+plt.title("Volcano Plot of Differential Gene Expression")
+plt.legend()
+plt.show()

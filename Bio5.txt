@@ -1,0 +1,167 @@
+pip install statsmodels
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.svm import SVC
+from sklearn.metrics import (
+    accuracy_score,
+    precision_score,
+    recall_score,
+    f1_score,
+    confusion_matrix,
+    classification_report
+)
+
+# -------------------------------
+# 1️⃣ Load Dataset
+# -------------------------------
+file_path = r"C:\Users\syeol\OneDrive\Pictures\Desktop\BIO5dataset.ent"
+df = pd.read_csv(file_path, sep='\t')
+
+print("✅ Dataset Loaded Successfully!")
+print(df.head())
+
+# Ensure column names are correct
+if 'sequence' not in df.columns or 'class' not in df.columns:
+    raise KeyError("Dataset must contain 'sequence' and 'class' columns!")
+
+# -------------------------------
+# 2️⃣ Extract sequences and labels
+# -------------------------------
+sequences = df['sequence'].astype(str)
+labels = df['class']
+
+# -------------------------------
+# 3️⃣ Define k-mer tokenizer
+# -------------------------------
+def get_kmers(seq, k=3):
+    """Convert DNA/protein sequence into list of overlapping k-mers"""
+    return [seq[i:i+k] for i in range(len(seq) - k + 1)]
+
+# -------------------------------
+# 4️⃣ Convert sequences into feature vectors
+# -------------------------------
+vectorizer = CountVectorizer(analyzer=get_kmers)
+X = vectorizer.fit_transform(sequences)
+y = labels
+
+X_df = pd.DataFrame(X.toarray(), columns=vectorizer.get_feature_names_out())
+print("\n✅ K-mer Vectorization Complete! Shape:", X_df.shape)
+
+# -------------------------------
+# 5️⃣ Train-Test Split
+# -------------------------------
+X_train, X_test, y_train, y_test = train_test_split(
+    X_df, y, test_size=0.2, random_state=42, stratify=y
+)
+
+# -------------------------------
+# 6️⃣ Train Models
+# -------------------------------
+rf = RandomForestClassifier(random_state=42)
+svm = SVC(kernel="linear", probability=True, random_state=42)
+
+rf.fit(X_train, y_train)
+svm.fit(X_train, y_train)
+
+# -------------------------------
+# 7️⃣ Predictions
+# -------------------------------
+rf_pred = rf.predict(X_test)
+svm_pred = svm.predict(X_test)
+
+# -------------------------------
+# 8️⃣ Evaluation Function
+# -------------------------------
+def evaluate(name, y_true, y_pred):
+    print(f"\n🔹 {name} Results:")
+    print("Accuracy :", accuracy_score(y_true, y_pred))
+    print("Precision:", precision_score(y_true, y_pred, average='weighted'))
+    print("Recall   :", recall_score(y_true, y_pred, average='weighted'))
+    print("F1 Score :", f1_score(y_true, y_pred, average='weighted'))
+    print("\nClassification Report:\n", classification_report(y_true, y_pred))
+
+evaluate("Random Forest", y_test, rf_pred)
+evaluate("SVM", y_test, svm_pred)
+
+# -------------------------------
+# 9️⃣ Confusion Matrix Plot
+# -------------------------------
+def plot_cm(y_true, y_pred, title):
+    cm = confusion_matrix(y_true, y_pred)
+    labels_unique = np.unique(y_true)
+    sns.heatmap(cm, annot=True, fmt="d", cmap="Blues",
+                xticklabels=labels_unique, yticklabels=labels_unique)
+    plt.title(title)
+    plt.xlabel("Predicted")
+    plt.ylabel("Actual")
+    plt.show()
+
+plot_cm(y_test, rf_pred, "Random Forest Confusion Matrix")
+plot_cm(y_test, svm_pred, "SVM Confusion Matrix")
+
+# -------------------------------
+# 🔟 Feature Importance (Random Forest)
+# -------------------------------
+imp = rf.feature_importances_
+idx = np.argsort(imp)[-10:][::-1]  # top 10
+
+plt.figure(figsize=(10, 6))
+plt.bar(range(10), imp[idx], tick_label=[X_df.columns[i] for i in idx])
+plt.title("Top 10 Important k-mer Features")
+plt.xticks(rotation=90)
+plt.tight_layout()
+plt.show()
+#----------------------Without dataset---------------------
+# PRACTICAL 5 - MACHINE LEARNING FOR GENOMIC DATA
+
+import pandas as pd
+import numpy as np
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+from sklearn.preprocessing import LabelEncoder
+
+# Step 2: Create a sample genomic dataset
+data = {
+    'Gene_Expression1': [2.5, 3.0, 1.2, 5.6, 4.8, 2.9, 1.5, 6.1],
+    'Gene_Expression2': [1.8, 2.2, 0.9, 5.0, 4.5, 2.5, 1.0, 5.5],
+    'Marker_Present': ['Yes', 'Yes', 'No', 'Yes', 'Yes', 'No', 'No', 'Yes'],
+    'Class': ['Healthy', 'Healthy', 'Diseased', 'Diseased', 'Healthy', 'Diseased', 'Diseased', 'Healthy']
+}
+df = pd.DataFrame(data)
+
+# Step 3: Encode categorical data Machine learning models can’t understand text — only numbers.
+le = LabelEncoder()
+df['Marker_Present'] = le.fit_transform(df['Marker_Present'])
+df['Class'] = le.fit_transform(df['Class'])
+
+# Step 4: Split data
+X = df[['Gene_Expression1', 'Gene_Expression2', 'Marker_Present']]
+y = df['Class']
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
+
+# Step 5: Train Random Forest model
+model = RandomForestClassifier(n_estimators=100, random_state=42)
+model.fit(X_train, y_train)
+
+# Step 6: Predict and evaluate
+y_pred = model.predict(X_test)
+
+print("🔹 Accuracy:", accuracy_score(y_test, y_pred))
+print("\n🔹 Confusion Matrix:\n", confusion_matrix(y_test, y_pred))
+print("\n🔹 Classification Report:\n", classification_report(y_test, y_pred))
+
+# Step 7: Feature Importance
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+importance = pd.Series(model.feature_importances_, index=X.columns)
+sns.barplot(x=importance, y=importance.index)
+plt.title("Feature Importance in Genomic Classification")
+plt.show()

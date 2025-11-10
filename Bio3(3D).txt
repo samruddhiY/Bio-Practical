@@ -1,0 +1,68 @@
+from Bio import SeqIO
+from Bio.PDB import PDBParser
+import matplotlib.pyplot as plt
+from mpl_toolkits.mplot3d import Axes3D
+import os
+import numpy as np
+
+try:
+    import py3Dmol
+    PY3DMOL_AVAILABLE = True
+except ImportError:
+    PY3DMOL_AVAILABLE = False
+    print("[Warning] py3Dmol not installed. Cartoon visualization will be skipped.")
+
+# === Step 1: Read FASTA file ===
+fasta_file = r"C:\Users\syeol\OneDrive\Pictures\Desktop\sequence.fasta"
+
+if os.path.exists(fasta_file):
+    record = SeqIO.read(fasta_file, "fasta")
+    print("=== FASTA FILE INFORMATION ===")
+    print("Protein ID:", record.id)
+    print("Description:", record.description)
+    print("Sequence:\n", record.seq)
+    print("Length of Sequence:", len(record.seq))
+    print("\n--------------------------------------\n")
+else:
+    print(f"[Warning] FASTA file '{fasta_file}' not found. Skipping sequence display.\n")
+
+from Bio.PDB import PDBParser, MMCIFParser
+import matplotlib.pyplot as plt
+import os
+
+# === Step 2: Read PDB or CIF file ===
+pdb_file = r"C:\Users\syeol\Downloads\2C0K.cif\2c0k.cif"
+
+if not os.path.exists(pdb_file):
+    print(f"[Error] Structure file '{pdb_file}' not found.")
+else:
+    # Automatically choose the right parser based on file extension
+    if pdb_file.endswith(".cif"):
+        parser = MMCIFParser(QUIET=True)
+    else:
+        parser = PDBParser(QUIET=True)
+
+    # Parse the structure
+    structure = parser.get_structure("protein_structure", pdb_file)
+
+    # Extract only alpha carbon (Cα) atom coordinates
+    coords = [atom.coord for atom in structure.get_atoms() if atom.get_id() == 'CA']
+
+    if not coords:
+        print("[Warning] No Cα atom coordinates found in the file.")
+    else:
+        # Separate X, Y, Z coordinates
+        x, y, z = zip(*coords)
+
+        # 3D Visualization using matplotlib
+        fig = plt.figure(figsize=(8, 6))
+        ax = fig.add_subplot(111, projection='3d')
+        ax.plot(x, y, z, color='blue', marker='o', markersize=3, linewidth=1)
+        ax.set_title("3D Structure (Alpha Carbon Trace)")
+        ax.set_xlabel("X-axis")
+        ax.set_ylabel("Y-axis")
+        ax.set_zlabel("Z-axis")
+        plt.show()
+
+        print("// 3D structure visualization completed successfully.")
+
